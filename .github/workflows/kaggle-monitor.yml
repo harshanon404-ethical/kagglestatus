@@ -1,0 +1,54 @@
+
+name: Kaggle Draft Session Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install MCP
+        run: pip install mcp
+
+      - name: Check Draft Session
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          import asyncio
+          from mcp import ClientSession
+          from mcp.client.streamable_http import streamablehttp_client
+
+          async def main():
+              headers = {
+                  "Authorization": "Bearer " + os.environ["KAGGLE_API_TOKEN"]
+              }
+
+              async with streamablehttp_client(
+                  "https://www.kaggle.com/mcp",
+                  headers=headers
+              ) as (read_stream, write_stream, _):
+                  async with ClientSession(read_stream, write_stream) as session:
+                      await session.initialize()
+
+                      result = await session.call_tool(
+                          "get_notebook_session_status",
+                          {
+                              "request": {
+                                  "userName": "harshyadavc",
+                                  "kernelSlug": "video"
+                              }
+                          }
+                      )
+
+                      for item in result.content:
+                          if hasattr(item, "text"):
+                              print(item.text)
+
+                      if result.isError:
+                          raise RuntimeError("Kaggle status check failed")
+
+          asyncio.run(main())
+          PY
